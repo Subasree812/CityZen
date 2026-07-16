@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+{% block title %}Raise Complaint — CityZen{% endblock %}
+
+{% block content %}
+<div class="dashboard-page">
+    <!-- Navigation -->
+    <nav class="main-nav">
+        <div class="nav-brand">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="30" height="30">
+                <defs>
+                    <linearGradient id="navG" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#7EC8E3" />
+                        <stop offset="100%" style="stop-color:#58B09C" />
+                    </linearGradient>
+                </defs>
+                <rect x="8" y="28" width="48" height="30" rx="3" fill="url(#navG)" opacity="0.9" />
+                <rect x="14" y="18" width="36" height="14" rx="2" fill="#A8D8EA" />
+                <polygon points="32,6 52,22 12,22" fill="#7EC8E3" />
+                <rect x="22" y="36" width="8" height="12" rx="1" fill="white" opacity="0.7" />
+                <rect x="34" y="36" width="8" height="8" rx="1" fill="white" opacity="0.7" />
+            </svg>
+            <span>CityZen</span>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('citizen.home') }}" class="nav-link">Home</a>
+            <a href="{{ url_for('citizen.complaint_feed') }}" class="nav-link">Feed</a>
+            <a href="{{ url_for('citizen.leaderboard') }}" class="nav-link">Leaderboard</a>
+            <a href="{{ url_for('citizen.raise_complaint') }}" class="nav-link active">Raise</a>
+            <a href="{{ url_for('citizen.profile') }}" class="nav-link">Profile</a>
+            <a href="{{ url_for('auth.logout') }}" class="nav-link btn-logout-nav">Logout</a>
+        </div>
+    </nav>
+
+    <!-- Raise Complaint Form -->
+    <div class="page-header">
+        <h1>📢 Raise a New Complaint</h1>
+        <p>Report a civic issue in your community</p>
+    </div>
+
+    <div class="form-card">
+        <form method="POST" action="{{ url_for('citizen.raise_complaint') }}" enctype="multipart/form-data"
+            id="complaint-form">
+            <!-- Title -->
+            <div class="form-group">
+                <label for="title">Complaint Title <span class="required">*</span></label>
+                <div class="input-wrapper">
+                    <svg class="input-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                    </svg>
+                    <input type="text" id="title" name="title" placeholder="E.g., Street light not working" required>
+                </div>
+            </div>
+
+            <!-- Description -->
+            <div class="form-group">
+                <label for="description">Description <span class="required">*</span></label>
+                <textarea id="description" name="description" rows="4"
+                    placeholder="Describe the issue in detail — what, where, when, and its impact..."
+                    required></textarea>
+            </div>
+
+            <!-- Row: Category & District -->
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="category">Category / Domain <span class="required">*</span></label>
+                    <div class="input-wrapper">
+                        <svg class="input-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="7" height="7" />
+                            <rect x="14" y="3" width="7" height="7" />
+                            <rect x="14" y="14" width="7" height="7" />
+                            <rect x="3" y="14" width="7" height="7" />
+                        </svg>
+                        <select id="category" name="category" required>
+                            <option value="" disabled selected>Select category</option>
+                            <option value="Electricity">⚡ Electricity</option>
+                            <option value="Water Supply">💧 Water Supply</option>
+                            <option value="Road & Infrastructure">🛣️ Road & Infrastructure</option>
+                            <option value="Sanitation">🧹 Sanitation</option>
+                            <option value="Public Safety">🛡️ Public Safety</option>
+                            <option value="Drainage">🌊 Drainage</option>
+                            <option value="Parks & Public Spaces">🌳 Parks & Public Spaces</option>
+                            <option value="Other">📌 Other</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="district">District <span class="required">*</span></label>
+                    <div class="input-wrapper">
+                        <svg class="input-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2" />
+                            <path d="M3 9h18" />
+                            <path d="M9 21V9" />
+                        </svg>
+                        <select id="district" name="district" required>
+                            <option value="" disabled selected>Select district</option>
+                            {% for d in districts %}
+                            <option value="{{ d.district }}">{{ d.district }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Row: Location & Landmark -->
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="location">Area / Location <span class="required">*</span></label>
+                    <div class="input-wrapper">
+                        <svg class="input-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                            <circle cx="12" cy="10" r="3" />
+                        </svg>
+                        <input type="text" id="location" name="location" placeholder="E.g., Mohanur, Town Hall Area"
+                            required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="landmark">Landmark</label>
+                    <div class="input-wrapper">
+                        <svg class="input-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polygon
+                                points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                        </svg>
+                        <input type="text" id="landmark" name="landmark" placeholder="Nearby landmark">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Image Upload -->
+            <div class="form-group">
+                <label for="image">📷 Upload Image (optional)</label>
+                <div class="upload-area" id="upload-area">
+                    <input type="file" id="image" name="image" accept="image/*" class="file-input"
+                        onchange="previewImage(this)">
+                    <div class="upload-placeholder" id="upload-placeholder">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                            <circle cx="8.5" cy="8.5" r="1.5" />
+                            <polyline points="21 15 16 10 5 21" />
+                        </svg>
+                        <p>Click to upload or drag & drop</p>
+                        <span>PNG, JPG, GIF up to 16MB</span>
+                    </div>
+                    <img id="image-preview" class="image-preview" style="display:none;">
+                </div>
+            </div>
+
+            <!-- Submit -->
+            <button type="submit" class="btn-primary">
+                <span>Submit Complaint</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2">
+                    <line x1="22" y1="2" x2="11" y2="13" />
+                    <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                </svg>
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function previewImage(input) {
+        const preview = document.getElementById('image-preview');
+        const placeholder = document.getElementById('upload-placeholder');
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                preview.src = e.target.result;
+                preview.style.display = 'block';
+                placeholder.style.display = 'none';
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,225 @@
+{% extends 'base.html' %}
+{% block title %}Home — CityZen{% endblock %}
+
+{% block content %}
+<div class="dashboard-page">
+    <!-- Navigation -->
+    <nav class="main-nav">
+        <div class="nav-brand">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="30" height="30">
+                <defs>
+                    <linearGradient id="navG" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#7EC8E3" />
+                        <stop offset="100%" style="stop-color:#58B09C" />
+                    </linearGradient>
+                </defs>
+                <rect x="8" y="28" width="48" height="30" rx="3" fill="url(#navG)" opacity="0.9" />
+                <rect x="14" y="18" width="36" height="14" rx="2" fill="#A8D8EA" />
+                <polygon points="32,6 52,22 12,22" fill="#7EC8E3" />
+                <rect x="22" y="36" width="8" height="12" rx="1" fill="white" opacity="0.7" />
+                <rect x="34" y="36" width="8" height="8" rx="1" fill="white" opacity="0.7" />
+            </svg>
+            <span>CityZen</span>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('citizen.home') }}" class="nav-link active">🏠 Home</a>
+            <a href="{{ url_for('citizen.complaint_feed') }}" class="nav-link">💬 Feed</a>
+            <a href="{{ url_for('citizen.leaderboard') }}" class="nav-link">⭐ Leaderboard</a>
+            <a href="{{ url_for('citizen.raise_complaint') }}" class="nav-link">➕ Raise</a>
+            <a href="{{ url_for('citizen.profile') }}" class="nav-link">👤 Profile</a>
+            <a href="{{ url_for('auth.logout') }}" class="nav-link btn-logout-nav">Logout</a>
+        </div>
+    </nav>
+
+    <!-- Welcome Banner -->
+    <div class="welcome-banner">
+        <div class="welcome-text">
+            <h1>Welcome, {{ user_name }}! 👋</h1>
+            <p>Monitor and manage civic issues in your community</p>
+        </div>
+        <a href="{{ url_for('citizen.raise_complaint') }}" class="btn-primary btn-raise">
+            ➕ Raise Complaint
+        </a>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="stats-grid">
+        <div class="stat-card stat-total">
+            <div class="stat-icon">📋</div>
+            <div class="stat-info">
+                <span class="stat-number">{{ total_complaints }}</span>
+                <span class="stat-label">Total Complaints</span>
+            </div>
+        </div>
+        <div class="stat-card stat-mine">
+            <div class="stat-icon">📝</div>
+            <div class="stat-info">
+                <span class="stat-number">{{ my_complaints }}</span>
+                <span class="stat-label">My Complaints</span>
+            </div>
+        </div>
+        <div class="stat-card stat-pending">
+            <div class="stat-icon">⏳</div>
+            <div class="stat-info">
+                <span class="stat-number">{{ pending_count }}</span>
+                <span class="stat-label">Pending</span>
+            </div>
+        </div>
+        <div class="stat-card stat-resolved">
+            <div class="stat-icon">✅</div>
+            <div class="stat-info">
+                <span class="stat-number">{{ resolved_count }}</span>
+                <span class="stat-label">Resolved</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Two-column layout: Charts + District Leaderboard -->
+    <div class="home-grid-2col">
+
+        <!-- Charts Section -->
+        <div class="section-card">
+            <div class="section-header">
+                <h2>📊 Analytics Overview</h2>
+            </div>
+            <div class="charts-container">
+                <!-- Category-wise Bar Chart -->
+                <div class="chart-block">
+                    <h4 class="chart-title">Category-wise Complaints</h4>
+                    <canvas id="categoryChart" height="220"></canvas>
+                </div>
+                <!-- Status Doughnut Chart -->
+                <div class="chart-block">
+                    <h4 class="chart-title">Status Distribution</h4>
+                    <canvas id="statusChart" height="220"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- District Leaderboard -->
+        <div class="section-card">
+            <div class="section-header">
+                <h2>🏙️ District Leaderboard</h2>
+                <span class="view-all-link">By complaint count ↓</span>
+            </div>
+            {% if district_leaderboard %}
+            <div class="district-list">
+                {% for item in district_leaderboard %}
+                <div class="district-row">
+                    <div class="district-rank">{{ loop.index }}</div>
+                    <div class="district-info">
+                        <span class="district-name">{{ item.district }}</span>
+                        <span class="district-official">👤 {{ item.official_name }}</span>
+                    </div>
+                    <div class="district-count-bar-wrap">
+                        <div class="district-bar"
+                            style="width: {% if item.count == 0 %}0{% elif district_leaderboard[0].count == 0 %}0{% else %}{{ [(item.count / district_leaderboard[0].count * 100)|int, 2]|max }}{% endif %}%">
+                        </div>
+                    </div>
+                    <span class="district-count">{{ item.count }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <span class="empty-icon">🏗️</span>
+                <p>No complaints yet.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+
+
+    <!-- Recent Complaints -->
+    <div class="section-card">
+        <div class="section-header">
+            <h2>🕐 Recent Complaints</h2>
+            <a href="{{ url_for('citizen.complaint_feed') }}" class="view-all-link">View All →</a>
+        </div>
+        {% if recent %}
+        <div class="recent-list">
+            {% for complaint in recent %}
+            <div class="recent-item">
+                <div class="recent-left">
+                    <span class="status-badge status-{{ complaint.status|lower|replace(' ', '-') }}">{{ complaint.status
+                        }}</span>
+                    <div class="recent-info">
+                        <h4>{{ complaint.title }}</h4>
+                        <p>{{ complaint.category }} · {{ complaint.location }}, {{ complaint.district }}</p>
+                    </div>
+                </div>
+                <div class="recent-right">
+                    <span class="priority-badge priority-{{ complaint.priority|lower }}">{{ complaint.priority }}</span>
+                    <span class="agree-badge">👍 {{ complaint.agree_count }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <span class="empty-icon">🏗️</span>
+            <p>No complaints yet. Be the first to raise one!</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+    const PASTEL_COLORS = [
+        '#7EC8E3', '#58B09C', '#A8D8EA', '#B0D9B1', '#F7C59F',
+        '#EFA8B8', '#C9B8E8', '#F2E394', '#80C9A4', '#F4A57A'
+    ];
+
+    // Category Bar Chart
+    const catCtx = document.getElementById('categoryChart').getContext('2d');
+    new Chart(catCtx, {
+        type: 'bar',
+        data: {
+            labels: {{ chart_categories | tojson }},
+        datasets: [{
+            label: 'Complaints',
+            data: {{ chart_cat_counts | tojson }},
+        backgroundColor: PASTEL_COLORS.slice(0, {{ chart_categories| length }}),
+        borderRadius: 8,
+        borderSkipped: false,
+        }]
+    },
+        options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: '#f0f0f0' } },
+            x: { grid: { display: false } }
+        }
+    }
+});
+
+    // Status Doughnut Chart
+    const statusCtx = document.getElementById('statusChart').getContext('2d');
+    new Chart(statusCtx, {
+        type: 'doughnut',
+        data: {
+            labels: {{ chart_statuses | tojson }},
+        datasets: [{
+            data: {{ chart_status_counts | tojson }},
+        backgroundColor: ['#F7C59F', '#A8D8EA', '#C9B8E8', '#B0D9B1'],
+        borderWidth: 2,
+        borderColor: '#fff',
+        hoverOffset: 6
+        }]
+    },
+        options: {
+        responsive: true,
+        cutout: '65%',
+        plugins: {
+            legend: { position: 'bottom', labels: { padding: 16, font: { size: 12 } } }
+        }
+    }
+});
+</script>
+{% endblock %}

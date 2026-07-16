@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% block title %}{{ worker.name }}'s Profile — CityZen{% endblock %}
+
+{% block content %}
+<div class="dashboard-page">
+    <!-- Navigation -->
+    <nav class="main-nav">
+        <div class="nav-brand">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="30" height="30">
+                <defs>
+                    <linearGradient id="navG" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#7EC8E3" />
+                        <stop offset="100%" style="stop-color:#58B09C" />
+                    </linearGradient>
+                </defs>
+                <rect x="8" y="28" width="48" height="30" rx="3" fill="url(#navG)" opacity="0.9" />
+                <rect x="14" y="18" width="36" height="14" rx="2" fill="#A8D8EA" />
+                <polygon points="32,6 52,22 12,22" fill="#7EC8E3" />
+            </svg>
+            <span>CityZen</span>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('citizen.home') }}" class="nav-link">Home</a>
+            <a href="{{ url_for('citizen.complaint_feed') }}" class="nav-link">Feed</a>
+            <a href="{{ url_for('citizen.leaderboard') }}" class="nav-link active">Leaderboard</a>
+            <a href="{{ url_for('citizen.raise_complaint') }}" class="nav-link">Raise</a>
+            <a href="{{ url_for('citizen.profile') }}" class="nav-link">Profile</a>
+            <a href="{{ url_for('auth.logout') }}" class="nav-link btn-logout-nav">Logout</a>
+        </div>
+    </nav>
+
+    <!-- Worker Profile Header -->
+    <div class="page-header" style="text-align: center; margin: 2rem 0;">
+        <h1 style="font-size: 2.5rem; color: #1E293B;">{{ worker.name }}</h1>
+        <p style="color: #64748B; font-size: 1.1rem; margin-top: 0.5rem;">
+            Public Worker Profile
+        </p>
+
+        <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 1.5rem;">
+            <span class="status-badge" style="background:#E3F2FD; color:#1976D2; font-size: 1rem; padding: 6px 16px;">🏢
+                {{ worker.district }}</span>
+            <span class="status-badge" style="background:#FFF3E0; color:#F57C00; font-size: 1rem; padding: 6px 16px;">🔧
+                {{ worker.domain }}</span>
+        </div>
+
+        <div style="display: flex; justify-content: center; gap: 2rem; margin-top: 2rem;">
+            <div
+                style="background: white; padding: 1.5rem 2rem; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); min-width: 120px;">
+                <div style="font-size: 2rem; font-weight: 700; color: #34D399;">{{ worker.get('points', 0) }}</div>
+                <div style="font-size: 0.85rem; color: #64748B; font-weight: 600;">POINTS</div>
+            </div>
+            <div
+                style="background: white; padding: 1.5rem 2rem; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); min-width: 120px;">
+                <div style="font-size: 2rem; font-weight: 700; color: #F59E0B;">{{
+                    "%.1f"|format(worker.get('avg_rating', 0.0)) }}<span style="font-size: 1.2rem;">⭐</span></div>
+                <div style="font-size: 0.85rem; color: #64748B; font-weight: 600;">RATING ({{
+                    worker.get('total_ratings', 0) }} reviews)</div>
+            </div>
+            <div
+                style="background: white; padding: 1.5rem 2rem; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); min-width: 120px;">
+                <div style="font-size: 2rem; font-weight: 700; color: #475569;">{{ worker.get('resolved_count', 0) }}
+                </div>
+                <div style="font-size: 0.85rem; color: #64748B; font-weight: 600;">RESOLVED</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Assigned Complaints Grid -->
+    <div class="section-header" style="margin-top: 3rem; margin-bottom: 1.5rem; text-align: center;">
+        <h2 style="font-size: 1.5rem; color: #334155;">Complaints Assigned to this Worker</h2>
+    </div>
+
+    <div class="feed-grid">
+        {% if complaints %}
+        {% for complaint in complaints %}
+        <div class="complaint-card" id="complaint-{{ complaint._id }}">
+            <div class="complaint-body">
+                <div class="complaint-meta">
+                    <span class="category-tag">{{ complaint.category }}</span>
+                    <span class="status-badge status-{{ complaint.status|lower|replace(' ', '-') }}">{{ complaint.status
+                        }}</span>
+                    <span class="priority-badge priority-{{ complaint.priority|lower }}">{{ complaint.priority }}</span>
+                </div>
+
+                <h3 class="complaint-title">{{ complaint.title }}</h3>
+                <p class="complaint-desc">{{ complaint.description }}</p>
+
+                <div class="complaint-location">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                        <circle cx="12" cy="10" r="3" />
+                    </svg>
+                    <span>{{ complaint.location }}{% if complaint.landmark %}, {{ complaint.landmark }}{% endif %} — {{
+                        complaint.district }}</span>
+                </div>
+
+                <div class="complaint-footer">
+                    <div class="complaint-user">
+                        <span>Raised by: <strong>{{ complaint.user_name }}</strong></span>
+                        <span class="complaint-time">· {{ complaint.created_at.strftime('%d %b %Y') }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="empty-state" style="grid-column: 1 / -1; padding: 4rem 2rem;">
+            <span class="empty-icon">🗂️</span>
+            <p>This worker currently has no past or active complaints.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

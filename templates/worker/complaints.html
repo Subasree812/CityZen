@@ -1,0 +1,175 @@
+{% extends 'base.html' %}
+{% block title %}Domain Complaints — CityZen Worker{% endblock %}
+
+{% block content %}
+<div class="dashboard-page">
+    <nav class="main-nav">
+        <div class="nav-brand">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="30" height="30">
+                <defs>
+                    <linearGradient id="navG" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#7EC8E3" />
+                        <stop offset="100%" style="stop-color:#58B09C" />
+                    </linearGradient>
+                </defs>
+                <rect x="8" y="28" width="48" height="30" rx="3" fill="url(#navG)" opacity="0.9" />
+                <rect x="14" y="18" width="36" height="14" rx="2" fill="#A8D8EA" />
+                <polygon points="32,6 52,22 12,22" fill="#7EC8E3" />
+                <rect x="22" y="36" width="8" height="12" rx="1" fill="white" opacity="0.7" />
+                <rect x="34" y="36" width="8" height="8" rx="1" fill="white" opacity="0.7" />
+            </svg>
+            <span>CityZen</span>
+            <span class="worker-domain-badge">{{ domain }}</span>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('worker.home') }}" class="nav-link">🏠 Dashboard</a>
+            <a href="{{ url_for('worker.complaints') }}" class="nav-link active">📋 Complaints</a>
+            <a href="{{ url_for('worker.logout') }}" class="nav-link btn-logout-nav">Logout</a>
+        </div>
+    </nav>
+
+    <div class="page-header">
+        <h1>📋 {{ domain }} Complaints — {{ district }}</h1>
+        <p>Complaints in your domain. Accept to take ownership and start chatting with the citizen.</p>
+    </div>
+
+    <div class="feed-grid">
+        {% if suggestions %}
+        <div style="grid-column: 1 / -1; margin-bottom: 20px;">
+            <h2
+                style="font-size: 1.25rem; font-weight: 600; color: #d97706; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                🤖 AI Suggested for You
+            </h2>
+            <div class="feed-grid">
+                {% for c in suggestions %}
+                <div class="complaint-card" style="border: 2px dashed #f59e0b; background: #fffcf0;">
+                    <div class="complaint-body">
+                        <div class="complaint-meta">
+                            <span class="category-tag">{{ c.category }}</span>
+                            <span class="status-badge" style="background:#fef3c7; color:#d97706;">Suggested</span>
+                            <span class="priority-badge priority-{{ c.priority|lower }}">{{ c.priority }}</span>
+                            {% if c.priority == 'High' %}
+                            <span
+                                style="font-size:0.75rem; font-weight:700; color:var(--danger); background:rgba(239, 68, 68, 0.1); padding: 4px; border-radius: 4px;">+100
+                                Bonus Pts</span>
+                            {% endif %}
+                        </div>
+                        <h3 class="complaint-title">{{ c.title }}</h3>
+                        <p class="complaint-desc">{{ c.description[:60] }}...</p>
+                        <div class="complaint-location" style="margin-bottom: 16px;">
+                            {{ c.location }} — {{ c.district }}
+                        </div>
+                        <button class="btn-worker-action btn-accept" onclick="acceptComplaint('{{ c._id }}')"
+                            style="width: 100%;">
+                            ✋ Accept Suggestion
+                        </button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        <hr style="grid-column: 1 / -1; border-color: #eee; margin-bottom: 20px;">
+        {% endif %}
+
+        {% if complaints %}
+        {% for c in complaints %}
+        <div class="complaint-card" id="card-{{ c._id }}">
+            {% if c.image %}
+            <div class="complaint-image">
+                <img src="{{ url_for('citizen.uploaded_file', filename=c.image) }}" alt="{{ c.title }}" loading="lazy">
+            </div>
+            {% endif %}
+            <div class="complaint-body">
+                <div class="complaint-meta">
+                    <span class="category-tag">{{ c.category }}</span>
+                    <span class="status-badge status-{{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span>
+                    <span class="priority-badge priority-{{ c.priority|lower }}">{{ c.priority }}</span>
+                </div>
+                <h3 class="complaint-title">{{ c.title }}</h3>
+                <p class="complaint-desc">{{ c.description }}</p>
+                <div class="complaint-location">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                        <circle cx="12" cy="10" r="3" />
+                    </svg>
+                    {{ c.location }}{% if c.landmark %}, {{ c.landmark }}{% endif %} — {{ c.district }}
+                </div>
+                <div class="complaint-footer">
+                    <div class="complaint-user">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                            <circle cx="12" cy="7" r="4" />
+                        </svg>
+                        {{ c.user_name }} · {{ c.created_at.strftime('%d %b %Y') }}
+                    </div>
+                    <div class="wc-actions" style="margin-top:0">
+                        {% if c.status == 'Pending' %}
+                        <button class="btn-worker-action btn-accept" id="accept-btn-{{ c._id }}"
+                            onclick="acceptComplaint('{{ c._id }}')">
+                            ✋ Accept
+                        </button>
+                        {% elif c.assigned_worker_id == worker_id %}
+                        {% if c.status == 'Accepted' %}
+                        <button class="btn-worker-action btn-inprogress" onclick="markInProgress('{{ c._id }}')">🔄 In
+                            Progress</button>
+                        {% endif %}
+                        {% if c.status in ['Accepted', 'In Progress'] %}
+                        <button class="btn-worker-action btn-complete" onclick="markComplete('{{ c._id }}')">✅
+                            Complete</button>
+                        <a href="{{ url_for('worker.chat', complaint_id=c._id) }}" class="btn-worker-action btn-chat">💬
+                            Chat</a>
+                        {% endif %}
+                        {% else %}
+                        <span class="assigned-to-other">Assigned to another worker</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="empty-state feed-empty">
+            <span class="empty-icon">🎉</span>
+            <h3>All clear!</h3>
+            <p>No pending complaints in your domain right now.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function acceptComplaint(id) {
+        const btn = document.getElementById('accept-btn-' + id);
+        btn.disabled = true;
+        btn.textContent = 'Accepting…';
+        fetch('/worker/accept/' + id, { method: 'POST' })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    alert('✅ ' + data.message);
+                    location.reload();
+                } else {
+                    alert(data.message);
+                    btn.disabled = false;
+                    btn.textContent = '✋ Accept';
+                }
+            });
+    }
+
+    function markInProgress(id) {
+        if (!confirm('Mark as In Progress?')) return;
+        fetch('/worker/in-progress/' + id, { method: 'POST' })
+            .then(r => r.json()).then(d => { if (d.success) location.reload(); else alert(d.message); });
+    }
+
+    function markComplete(id) {
+        if (!confirm('Mark as Completed? Chat will be closed.')) return;
+        fetch('/worker/complete/' + id, { method: 'POST' })
+            .then(r => r.json()).then(d => { if (d.success) { alert('✅ Complaint completed!'); location.reload(); } else alert(d.message); });
+    }
+</script>
+{% endblock %}

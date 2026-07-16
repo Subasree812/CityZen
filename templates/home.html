@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}Home — CityZen{% endblock %}
+
+{% block content %}
+<div class="home-page">
+    <nav class="home-nav">
+        <div class="home-nav-brand">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="32" height="32">
+                <defs>
+                    <linearGradient id="navLogo" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#7EC8E3" />
+                        <stop offset="100%" style="stop-color:#58B09C" />
+                    </linearGradient>
+                </defs>
+                <rect x="8" y="28" width="48" height="30" rx="3" fill="url(#navLogo)" opacity="0.9" />
+                <rect x="14" y="18" width="36" height="14" rx="2" fill="#A8D8EA" />
+                <polygon points="32,6 52,22 12,22" fill="#7EC8E3" />
+                <rect x="22" y="36" width="8" height="12" rx="1" fill="white" opacity="0.7" />
+                <rect x="34" y="36" width="8" height="8" rx="1" fill="white" opacity="0.7" />
+            </svg>
+            <span>CityZen</span>
+        </div>
+        <div class="home-nav-links">
+            <a href="{{ url_for('auth.home') }}">Home</a>
+            <a href="{{ url_for('auth.logout') }}" class="btn-logout">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <polyline points="16 17 21 12 16 7" />
+                    <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+                Logout
+            </a>
+        </div>
+    </nav>
+
+    <div class="home-welcome">
+        <span class="emoji">🏙️</span>
+        <h2>Welcome, {{ user_name }}!</h2>
+        <p>Your community dashboard is being built. More features coming soon!</p>
+    </div>
+</div>
+{% endblock %}

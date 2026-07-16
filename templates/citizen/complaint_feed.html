@@ -1,0 +1,307 @@
+{% extends 'base.html' %}
+{% block title %}Complaint Feed — CityZen{% endblock %}
+
+{% block content %}
+<div class="dashboard-page">
+    <!-- Navigation -->
+    <nav class="main-nav">
+        <div class="nav-brand">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="30" height="30">
+                <defs>
+                    <linearGradient id="navG" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#7EC8E3" />
+                        <stop offset="100%" style="stop-color:#58B09C" />
+                    </linearGradient>
+                </defs>
+                <rect x="8" y="28" width="48" height="30" rx="3" fill="url(#navG)" opacity="0.9" />
+                <rect x="14" y="18" width="36" height="14" rx="2" fill="#A8D8EA" />
+                <polygon points="32,6 52,22 12,22" fill="#7EC8E3" />
+                <rect x="22" y="36" width="8" height="12" rx="1" fill="white" opacity="0.7" />
+                <rect x="34" y="36" width="8" height="8" rx="1" fill="white" opacity="0.7" />
+            </svg>
+            <span>CityZen</span>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('citizen.home') }}" class="nav-link">Home</a>
+            <a href="{{ url_for('citizen.complaint_feed') }}" class="nav-link active">Feed</a>
+            <a href="{{ url_for('citizen.leaderboard') }}" class="nav-link">Leaderboard</a>
+            <a href="{{ url_for('citizen.raise_complaint') }}" class="nav-link">Raise</a>
+            <a href="{{ url_for('citizen.profile') }}" class="nav-link">Profile</a>
+            <a href="{{ url_for('auth.logout') }}" class="nav-link btn-logout-nav">Logout</a>
+        </div>
+    </nav>
+
+    <!-- Page Header -->
+    <div class="page-header">
+        <h1>📋 Public Complaint Feed</h1>
+        <p>Browse, search, and support community issues</p>
+    </div>
+
+    <!-- Filters -->
+    <div class="filter-bar">
+        <form method="GET" action="{{ url_for('citizen.complaint_feed') }}" class="filter-form" id="filter-form">
+            <div class="filter-group">
+                <input type="text" name="search" placeholder="🔍 Search complaints..."
+                    value="{{ current_filters.search }}" class="filter-input search-input">
+            </div>
+            <div class="filter-group">
+                <select name="category" class="filter-select" onchange="this.form.submit()">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat }}" {{ 'selected' if current_filters.category==cat else '' }}>{{ cat }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group">
+                <select name="district" class="filter-select" onchange="this.form.submit()">
+                    <option value="">All Districts</option>
+                    {% for dist in districts %}
+                    <option value="{{ dist }}" {{ 'selected' if current_filters.district==dist else '' }}>{{ dist }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group">
+                <select name="status" class="filter-select" onchange="this.form.submit()">
+                    <option value="">All Statuses</option>
+                    {% for stat in statuses %}
+                    <option value="{{ stat }}" {{ 'selected' if current_filters.status==stat else '' }}>{{ stat }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group">
+                <input type="text" name="area" placeholder="Area..." value="{{ current_filters.area }}"
+                    class="filter-input area-input">
+            </div>
+            <button type="submit" class="btn-filter">Search</button>
+            {% if current_filters.category or current_filters.district or current_filters.status or current_filters.area
+            or current_filters.search %}
+            <a href="{{ url_for('citizen.complaint_feed') }}" class="btn-clear-filter">Clear</a>
+            {% endif %}
+        </form>
+    </div>
+
+    <!-- Complaint Cards -->
+    <div class="feed-grid">
+        {% if complaints %}
+        {% for complaint in complaints %}
+        <div class="complaint-card" id="complaint-{{ complaint._id }}">
+            {% if complaint.image %}
+            <div class="complaint-image">
+                <img src="{{ url_for('citizen.uploaded_file', filename=complaint.image) }}" alt="{{ complaint.title }}"
+                    loading="lazy">
+            </div>
+            {% endif %}
+
+            <div class="complaint-body">
+                <div class="complaint-meta">
+                    <span class="category-tag">{{ complaint.category }}</span>
+                    <span class="status-badge status-{{ complaint.status|lower|replace(' ', '-') }}">{{ complaint.status
+                        }}</span>
+                    <span class="priority-badge priority-{{ complaint.priority|lower }}">{{ complaint.priority }}</span>
+                </div>
+
+                <h3 class="complaint-title">{{ complaint.title }}</h3>
+                <p class="complaint-desc">{{ complaint.description }}</p>
+
+                <div class="complaint-location">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                        <circle cx="12" cy="10" r="3" />
+                    </svg>
+                    <span>{{ complaint.location }}{% if complaint.landmark %}, {{ complaint.landmark }}{% endif %} — {{
+                        complaint.district }}</span>
+                </div>
+
+                <div class="complaint-footer">
+                    <div class="complaint-user">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                            <circle cx="12" cy="7" r="4" />
+                        </svg>
+                        <span>{{ complaint.user_name }}</span>
+                        <span class="complaint-time">· {{ complaint.created_at.strftime('%d %b %Y, %I:%M %p') }}</span>
+                    </div>
+
+                    {% if complaint.status in ['Accepted', 'In Progress', 'Completed'] and
+                    complaint.assigned_worker_name %}
+                    <div style="font-size: 0.85rem; color: #64748B; margin-top: 6px; margin-bottom: 2px;">
+                        🔧 Assigned to: <strong>{{ complaint.assigned_worker_name }}</strong>
+                    </div>
+                    {% endif %}
+
+                    <div class="complaint-actions">
+                        <button class="btn-agree {% if user_id in complaint.get('agreed_users', []) %}agreed{% endif %}"
+                            id="agree-btn-{{ complaint._id }}" onclick="agreeComplaint('{{ complaint._id }}')" {% if
+                            user_id in complaint.get('agreed_users', []) %}disabled{% endif %}>
+                            <span class="agree-icon">👍</span>
+                            <span class="agree-text">Agree</span>
+                            <span class="agree-count" id="count-{{ complaint._id }}">{{ complaint.agree_count }}</span>
+                        </button>
+
+                        <button class="btn-comment" id="comment-btn-{{ complaint._id }}"
+                            onclick="toggleComments('{{ complaint._id }}')">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+                                fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                            </svg>
+                            Comment
+                            <span class="comment-count-badge" id="ccount-{{ complaint._id }}">0</span>
+                        </button>
+
+                        {% if user_id == complaint.user_id %}
+                        <button class="btn-agree" onclick="deleteComplaint('{{ complaint._id }}')"
+                            style="background: #FEF2F2; color: #EF4444; border: 1px solid #FEE2E2;">
+                            <span class="agree-icon" style="filter: none;">🗑️</span>
+                            <span class="agree-text">Delete</span>
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Comment Drawer (hidden by default) -->
+                <div class="comment-drawer" id="drawer-{{ complaint._id }}" style="display:none;">
+                    <div class="comment-list" id="clist-{{ complaint._id }}">
+                        <p class="comment-loading">Loading...</p>
+                    </div>
+                    <div class="comment-input-row">
+                        <input type="text" class="comment-input" id="cinput-{{ complaint._id }}"
+                            placeholder="Write a comment…" maxlength="500"
+                            onkeydown="if(event.key==='Enter') submitComment('{{ complaint._id }}')">
+                        <button class="btn-comment-submit" onclick="submitComment('{{ complaint._id }}')">Post</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="empty-state feed-empty">
+            <span class="empty-icon">🔍</span>
+            <h3>No complaints found</h3>
+            <p>{% if current_filters.category or current_filters.search %}Try different search criteria{% else %}Be the
+                first to raise a complaint!{% endif %}</p>
+            <a href="{{ url_for('citizen.raise_complaint') }}" class="btn-primary" style="margin-top: 1rem;">Raise
+                Complaint</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // ---- Agree ----
+    function agreeComplaint(complaintId) {
+        const btn = document.getElementById('agree-btn-' + complaintId);
+        const countEl = document.getElementById('count-' + complaintId);
+        if (btn.classList.contains('agreed')) return;
+        btn.disabled = true;
+        btn.style.opacity = '0.6';
+        fetch('/agree/' + complaintId, { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    btn.classList.add('agreed');
+                    countEl.textContent = data.agree_count;
+                    const card = document.getElementById('complaint-' + complaintId);
+                    const priorityBadge = card.querySelector('.priority-badge');
+                    priorityBadge.textContent = data.priority;
+                    priorityBadge.className = 'priority-badge priority-' + data.priority.toLowerCase();
+                    btn.style.transform = 'scale(1.1)';
+                    setTimeout(() => { btn.style.transform = 'scale(1)'; }, 200);
+                } else { alert(data.message); }
+                btn.style.opacity = '1';
+            })
+            .catch(() => { alert('Something went wrong.'); btn.disabled = false; btn.style.opacity = '1'; });
+    }
+
+    // ---- Comments ----
+    const loadedComments = {};  // track which complaints have been loaded
+
+    function renderComment(c) {
+        return `<div class="comment-item">
+            <strong class="comment-author">${c.user_name}</strong>
+            <p class="comment-text">${c.text}</p>
+            <span class="comment-time">${c.timestamp}</span>
+        </div>`;
+    }
+
+    function toggleComments(id) {
+        const drawer = document.getElementById('drawer-' + id);
+        if (drawer.style.display === 'none') {
+            drawer.style.display = 'block';
+            if (!loadedComments[id]) loadCommentsFor(id);
+        } else {
+            drawer.style.display = 'none';
+        }
+    }
+
+    function loadCommentsFor(id) {
+        fetch('/comments/' + id)
+            .then(r => r.json())
+            .then(data => {
+                loadedComments[id] = true;
+                const list = document.getElementById('clist-' + id);
+                const badge = document.getElementById('ccount-' + id);
+                if (data.success) {
+                    badge.textContent = data.count;
+                    if (data.comments.length === 0) {
+                        list.innerHTML = '<p class="comment-empty">No comments yet. Be first!</p>';
+                    } else {
+                        list.innerHTML = data.comments.map(renderComment).join('');
+                    }
+                }
+            });
+    }
+
+    function submitComment(id) {
+        const input = document.getElementById('cinput-' + id);
+        const text = input.value.trim();
+        if (!text) return;
+        input.disabled = true;
+
+        fetch('/comment/' + id, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text })
+        })
+            .then(r => r.json())
+            .then(data => {
+                input.disabled = false;
+                input.value = '';
+                if (data.success) {
+                    const list = document.getElementById('clist-' + id);
+                    const empty = list.querySelector('.comment-empty, .comment-loading');
+                    if (empty) empty.remove();
+                    list.insertAdjacentHTML('beforeend', renderComment(data));
+                    list.scrollTop = list.scrollHeight;
+                    // Update badge
+                    const badge = document.getElementById('ccount-' + id);
+                    badge.textContent = parseInt(badge.textContent || 0) + 1;
+                } else { alert(data.message); }
+            })
+            .catch(() => { input.disabled = false; alert('Failed to post comment.'); });
+    }
+
+    function deleteComplaint(complaintId) {
+        if (!confirm('Are you sure you want to permanently delete this complaint? This cannot be undone.')) return;
+
+        fetch(`/delete-complaint/${complaintId}`, {
+            method: 'POST'
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    alert('🗑️ ' + data.message);
+                    location.reload();
+                } else {
+                    alert(data.message);
+                }
+            });
+    }
+</script>
+{% endblock %}

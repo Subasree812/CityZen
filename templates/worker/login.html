@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% block title %}Worker Login — CityZen{% endblock %}
+
+{% block content %}
+<div class="auth-page">
+    <div class="bg-blob blob-1"></div>
+    <div class="bg-blob blob-2"></div>
+    <div class="bg-blob blob-3"></div>
+
+    <div class="auth-card" style="position:relative;z-index:1;">
+        <div class="auth-header">
+            <div class="auth-logo">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="40" height="40">
+                    <defs>
+                        <linearGradient id="wGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" style="stop-color:#7EC8E3" />
+                            <stop offset="100%" style="stop-color:#58B09C" />
+                        </linearGradient>
+                    </defs>
+                    <circle cx="32" cy="20" r="12" fill="url(#wGrad)" />
+                    <path d="M10 52 Q32 38 54 52" stroke="url(#wGrad)" stroke-width="5" fill="none"
+                        stroke-linecap="round" />
+                    <rect x="26" y="28" width="12" height="6" rx="2" fill="#58B09C" opacity="0.6" />
+                    <!-- Hardhat -->
+                    <path d="M20 22 Q32 14 44 22" stroke="#7EC8E3" stroke-width="3" fill="none" />
+                </svg>
+            </div>
+            <h1 class="auth-title">Worker Portal</h1>
+            <p class="auth-subtitle">Login with your Worker ID to manage complaints</p>
+        </div>
+
+        <form method="POST" action="{{ url_for('worker.login') }}" class="auth-form">
+            <div class="form-group">
+                <label for="worker_id">Worker ID</label>
+                <div class="input-wrapper">
+                    <svg class="input-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="2" y="7" width="20" height="14" rx="2" />
+                        <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+                        <line x1="12" y1="12" x2="12" y2="16" />
+                        <line x1="10" y1="14" x2="14" y2="14" />
+                    </svg>
+                    <input type="text" id="worker_id" name="worker_id" placeholder="e.g., WRK-001" required
+                        autocomplete="off">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <div class="input-wrapper">
+                    <svg class="input-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                    <input type="password" id="password" name="password" placeholder="Your password" required>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-primary">
+                <span>Login as Worker</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2">
+                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                    <polyline points="10 17 15 12 10 7" />
+                    <line x1="15" y1="12" x2="3" y2="12" />
+                </svg>
+            </button>
+        </form>
+
+        <div class="auth-footer">
+            <p>Are you a citizen? <a href="{{ url_for('auth.login') }}" class="auth-link">Login here →</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}

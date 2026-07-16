@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+{% block title %}Chat — CityZen{% endblock %}
+
+{% block content %}
+<div class="chat-page">
+    <nav class="main-nav">
+        <div class="nav-brand">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="30" height="30">
+                <defs>
+                    <linearGradient id="navG" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#7EC8E3" />
+                        <stop offset="100%" style="stop-color:#58B09C" />
+                    </linearGradient>
+                </defs>
+                <rect x="8" y="28" width="48" height="30" rx="3" fill="url(#navG)" opacity="0.9" />
+                <polygon points="32,6 52,22 12,22" fill="#7EC8E3" />
+            </svg>
+            <span>CityZen</span>
+            <span class="worker-domain-badge">{{ session.worker_domain }}</span>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('worker.home') }}" class="nav-link">← Dashboard</a>
+        </div>
+    </nav>
+
+    <div class="chat-layout">
+        <!-- Complaint Info Sidebar -->
+        <div class="chat-sidebar">
+            <h3>📌 Complaint Details</h3>
+            <div class="chat-complaint-info">
+                <p class="chat-complaint-title">{{ complaint.title }}</p>
+                <span class="status-badge status-{{ complaint.status|lower|replace(' ', '-') }}">{{ complaint.status
+                    }}</span>
+                <div class="chat-detail-row">
+                    <span>Category</span><strong>{{ complaint.category }}</strong>
+                </div>
+                <div class="chat-detail-row">
+                    <span>Location</span><strong>{{ complaint.location }}, {{ complaint.district }}</strong>
+                </div>
+                <div class="chat-detail-row">
+                    <span>Citizen</span><strong>{{ complaint.user_name }}</strong>
+                </div>
+                <div class="chat-detail-row">
+                    <span>Priority</span>
+                    <span class="priority-badge priority-{{ complaint.priority|lower }}">{{ complaint.priority }}</span>
+                </div>
+            </div>
+
+            {% if not chat_closed %}
+            <div style="margin-top:1.5rem;">
+                <button class="btn-primary" style="width:100%;margin-top:0;"
+                    onclick="markComplete('{{ complaint._id }}')">
+                    ✅ Mark Completed
+                </button>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Chat Window -->
+        <div class="chat-window">
+            <div class="chat-header">
+                <h3>💬 Chat with {{ complaint.user_name }}</h3>
+                {% if chat_closed %}
+                <span class="chat-closed-badge">🔒 Chat Closed</span>
+                {% else %}
+                <span class="chat-open-badge">🟢 Active</span>
+                {% endif %}
+            </div>
+
+            <div class="chat-messages" id="chat-messages">
+                {% if not messages %}
+                <div class="chat-empty">No messages yet. Start the conversation!</div>
+                {% endif %}
+                {% for msg in messages %}
+                <div class="chat-bubble {{ 'bubble-worker' if msg.sender_type == 'worker' else 'bubble-citizen' }}">
+                    <span class="bubble-sender">{{ msg.sender_name }}</span>
+                    <p class="bubble-text">{{ msg.message }}</p>
+                    <span class="bubble-time">{{ msg.timestamp.strftime('%I:%M %p') }}</span>
+                </div>
+                {% endfor %}
+            </div>
+
+            {% if not chat_closed %}
+            <div class="chat-input-bar">
+                <input type="text" id="chat-input" placeholder="Type a message…" autocomplete="off"
+                    onkeydown="if(event.key==='Enter') sendMessage()">
+                <button class="btn-send" onclick="sendMessage()">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2">
+                        <line x1="22" y1="2" x2="11" y2="13" />
+                        <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                    </svg>
+                </button>
+            </div>
+            {% else %}
+            <div class="chat-closed-bar">
+                🔒 This chat is closed. The complaint has been completed.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const complaintId = "{{ complaint._id }}";
+    const messagesEl = document.getElementById('chat-messages');
+
+    function scrollToBottom() {
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+    scrollToBottom();
+
+    function renderBubble(msg) {
+        const div = document.createElement('div');
+        div.className = 'chat-bubble ' + (msg.sender_type === 'worker' ? 'bubble-worker' : 'bubble-citizen');
+        div.innerHTML = `<span class="bubble-sender">${msg.sender_name}</span><p class="bubble-text">${msg.message}</p><span class="bubble-time">${msg.timestamp}</span>`;
+        return div;
+    }
+
+    function sendMessage() {
+        const input = document.getElementById('chat-input');
+        const msg = input.value.trim();
+        if (!msg) return;
+        input.value = '';
+        input.disabled = true;
+
+        fetch('/worker/send-message/' + complaintId, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: msg })
+        })
+            .then(r => r.json())
+            .then(data => {
+                input.disabled = false;
+                input.focus();
+                if (data.success) {
+                    const empty = messagesEl.querySelector('.chat-empty');
+                    if (empty) empty.remove();
+                    messagesEl.appendChild(renderBubble(data));
+                    lastCount++;  // prevent poll from re-rendering this message
+                    scrollToBottom();
+                } else {
+                    alert(data.message);
+                }
+            });
+    }
+
+    // Poll for new messages every 3 seconds
+    let lastCount = {{ messages| length }};
+    setInterval(() => {
+        fetch('/worker/messages/' + complaintId)
+            .then(r => r.json())
+            .then(data => {
+                if (data.success && data.messages.length > lastCount) {
+                    const newMsgs = data.messages.slice(lastCount);
+                    const empty = messagesEl.querySelector('.chat-empty');
+                    if (empty) empty.remove();
+                    newMsgs.forEach(m => messagesEl.appendChild(renderBubble(m)));
+                    lastCount = data.messages.length;
+                    scrollToBottom();
+                }
+            });
+    }, 3000);
+
+    function markComplete(id) {
+        if (!confirm('Mark as Completed? This will close the chat.')) return;
+        fetch('/worker/complete/' + id, { method: 'POST' })
+            .then(r => r.json())
+            .then(d => {
+                if (d.success) { alert('✅ Complaint completed!'); location.href = '/worker/home'; }
+                else alert(d.message);
+            });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,262 @@
+{% extends 'base.html' %}
+{% block title %}Worker Dashboard — CityZen{% endblock %}
+
+{% block content %}
+<div class="dashboard-page">
+    <!-- Navigation -->
+    <nav class="main-nav">
+        <div class="nav-brand">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="30" height="30">
+                <defs>
+                    <linearGradient id="navG" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#7EC8E3" />
+                        <stop offset="100%" style="stop-color:#58B09C" />
+                    </linearGradient>
+                </defs>
+                <rect x="8" y="28" width="48" height="30" rx="3" fill="url(#navG)" opacity="0.9" />
+                <rect x="14" y="18" width="36" height="14" rx="2" fill="#A8D8EA" />
+                <polygon points="32,6 52,22 12,22" fill="#7EC8E3" />
+                <rect x="22" y="36" width="8" height="12" rx="1" fill="white" opacity="0.7" />
+                <rect x="34" y="36" width="8" height="8" rx="1" fill="white" opacity="0.7" />
+            </svg>
+            <span>CityZen</span>
+            <span class="worker-domain-badge">{{ session.worker_domain }}</span>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('worker.home') }}" class="nav-link active">🏠 Dashboard</a>
+            <a href="{{ url_for('worker.complaints') }}" class="nav-link">📋 Complaints</a>
+
+            <!-- Availability Toggle -->
+            <div class="availability-toggle-wrapper"
+                title="{{ 'Click to set Unavailable' if worker.available else 'Click to set Available' }}">
+                <span class="avail-label">{{ '🟢 Available' if worker.available else '🔴 Unavailable' }}</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="availToggle" {{ 'checked' if worker.available else '' }}>
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+
+            <a href="{{ url_for('worker.logout') }}" class="nav-link btn-logout-nav">Logout</a>
+        </div>
+    </nav>
+
+    <!-- Welcome Banner -->
+    <div class="welcome-banner">
+        <div class="welcome-text">
+            <h1>Welcome, {{ worker.name }}! 🔧</h1>
+            <p>Domain: <strong>{{ worker.domain }}</strong> · District: <strong>{{ worker.district }}</strong></p>
+        </div>
+        <a href="{{ url_for('worker.complaints') }}" class="btn-primary btn-raise">
+            📋 View Complaints
+        </a>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon">🔧</div>
+            <div class="stat-info">
+                <span class="stat-number">{{ assigned|length }}</span>
+                <span class="stat-label">Currently Assigned</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">✅</div>
+            <div class="stat-info">
+                <span class="stat-number">{{ resolved_count }}</span>
+                <span class="stat-label">Total Resolved</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">⏳</div>
+            <div class="stat-info">
+                <span class="stat-number">{{ pending_in_domain }}</span>
+                <span class="stat-label">Pending in Domain</span>
+            </div>
+        </div>
+        <div class="stat-card" title="Total Points Earned">
+            <div class="stat-icon" style="color: #FFB020;">⭐</div>
+            <div class="stat-info">
+                <span class="stat-number">{{ worker.get('points', 0) }}</span>
+                <span class="stat-label">Total Points</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">{{ '🟢' if worker.available else '🔴' }}</div>
+            <div class="stat-info">
+                <span class="stat-number" style="font-size:1rem;">{{ 'Available' if worker.available else 'Unavailable'
+                    }}</span>
+                <span class="stat-label">Current Status</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Suggested Complaints (AI Suggestions) -->
+    <div class="section-card" style="margin-bottom: 24px; border: 2px dashed var(--primary); background: #fdfdfd;">
+        <div class="section-header">
+            <h2>🤖 Suggested for You</h2>
+            <p style="font-size: 0.9rem; color: #666; margin-left: auto;">AI mapped these open issues to you</p>
+        </div>
+
+        {% if suggestions %}
+        <div class="worker-complaint-list">
+            {% for c in suggestions %}
+            <div class="worker-complaint-item" id="ws-{{ c._id }}" style="border-left: 4px solid var(--primary);">
+                <div class="wc-top">
+                    <div class="wc-info">
+                        <h4>{{ c.title }}</h4>
+                        <p>{{ c.category }} · {{ c.location }}, {{ c.district }}</p>
+                        <p class="wc-user" style="font-size: 0.85rem; color: var(--text-light);">
+                            {% if c.priority == 'High' %}
+                            <span
+                                style="background: rgba(239, 68, 68, 0.1); color: var(--danger); padding: 2px 6px; border-radius: 4px; font-weight: 600;">+100
+                                Bonus Pts</span>
+                            {% endif %}
+                            Raised by: {{ c.user_name }}
+                        </p>
+                    </div>
+                    <div class="wc-badges">
+                        <span class="status-badge" style="background:#fef3c7; color:#d97706;">Suggested</span>
+                        <span class="priority-badge priority-{{ c.priority|lower }}">{{ c.priority }}</span>
+                    </div>
+                </div>
+                <!-- Action section for suggestion -->
+                <div class="wc-actions">
+                    <button class="btn-worker-action btn-inprogress" onclick="acceptComplaint('{{ c._id }}')"
+                        style="background: var(--primary); color: white;">
+                        ✅ Accept Complaint
+                    </button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state" style="padding: 1.5rem;">
+            <p>No new suggestions at the moment.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Assigned Complaints -->
+    <div class="section-card">
+        <div class="section-header">
+            <h2>🗂️ My Assigned Complaints</h2>
+            <a href="{{ url_for('worker.complaints') }}" class="view-all-link">Browse All →</a>
+        </div>
+
+        {% if assigned %}
+        <div class="worker-complaint-list">
+            {% for c in assigned %}
+            <div class="worker-complaint-item" id="wc-{{ c._id }}">
+                <div class="wc-top">
+                    <div class="wc-info">
+                        <h4>{{ c.title }}</h4>
+                        <p>{{ c.category }} · {{ c.location }}, {{ c.district }}</p>
+                        <p class="wc-user">Raised by: {{ c.user_name }}</p>
+                    </div>
+                    <div class="wc-badges">
+                        <span class="status-badge status-{{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span>
+                        <span class="priority-badge priority-{{ c.priority|lower }}">{{ c.priority }}</span>
+                    </div>
+                </div>
+                <div class="wc-actions">
+                    {% if c.status == 'Accepted' %}
+                    <button class="btn-worker-action btn-inprogress" onclick="markInProgress('{{ c._id }}')">
+                        🔄 Mark In Progress
+                    </button>
+                    {% endif %}
+                    {% if c.status in ['Accepted', 'In Progress'] %}
+                    <button class="btn-worker-action btn-complete" onclick="markComplete('{{ c._id }}')">
+                        ✅ Mark Completed
+                    </button>
+                    <button class="btn-worker-action" onclick="revokeComplaint('{{ c._id }}')"
+                        style="background: #FEE2E2; color: #B91C1C;">
+                        ↩️ Revoke
+                    </button>
+                    <a href="{{ url_for('worker.chat', complaint_id=c._id) }}" class="btn-worker-action btn-chat">
+                        💬 Chat with Citizen
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <span class="empty-icon">📬</span>
+            <p>No complaints assigned yet. <a href="{{ url_for('worker.complaints') }}">Browse and accept complaints
+                    →</a></p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Availability toggle
+    document.getElementById('availToggle').addEventListener('change', function () {
+        const label = this.closest('.availability-toggle-wrapper').querySelector('.avail-label');
+        fetch('{{ url_for("worker.toggle_availability") }}', { method: 'POST' })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    label.textContent = data.available ? '🟢 Available' : '🔴 Unavailable';
+                    this.checked = data.available;
+                }
+            });
+    });
+
+    function markInProgress(id) {
+        if (!confirm('Mark this complaint as In Progress?')) return;
+        fetch('/worker/in-progress/' + id, { method: 'POST' })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) location.reload();
+                else alert(data.message);
+            });
+    }
+
+    function markComplete(id) {
+        if (!confirm('Mark this complaint as Completed? This will close the chat.')) return;
+        fetch('/worker/complete/' + id, { method: 'POST' })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    alert('✅ ' + data.message);
+                    location.reload();
+                } else {
+                    alert(data.message);
+                }
+            });
+    }
+
+    function acceptComplaint(id) {
+        if (!confirm('Accept this complaint?')) return;
+        fetch('/worker/accept/' + id, { method: 'POST' })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    alert('✅ ' + data.message);
+                    location.reload();
+                } else {
+                    alert(data.message);
+                }
+            });
+    }
+
+    function revokeComplaint(id) {
+        if (!confirm('Are you sure you want to revoke this complaint? It will go back to the suggestion pool.')) return;
+        fetch('/worker/revoke/' + id, { method: 'POST' })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    alert('↩️ Complaint revoked successfully.');
+                    location.reload();
+                } else {
+                    alert(data.message);
+                }
+            });
+    }
+</script>
+{% endblock %}

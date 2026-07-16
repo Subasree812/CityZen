@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block title %}Workers Leaderboard — CityZen{% endblock %}
+
+{% block content %}
+<div class="dashboard-page">
+    <!-- Navigation -->
+    <nav class="main-nav">
+        <div class="nav-brand">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="30" height="30">
+                <defs>
+                    <linearGradient id="navG" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#7EC8E3" />
+                        <stop offset="100%" style="stop-color:#58B09C" />
+                    </linearGradient>
+                </defs>
+                <rect x="8" y="28" width="48" height="30" rx="3" fill="url(#navG)" opacity="0.9" />
+                <rect x="14" y="18" width="36" height="14" rx="2" fill="#A8D8EA" />
+                <polygon points="32,6 52,22 12,22" fill="#7EC8E3" />
+                <rect x="22" y="36" width="8" height="12" rx="1" fill="white" opacity="0.7" />
+                <rect x="34" y="36" width="8" height="8" rx="1" fill="white" opacity="0.7" />
+            </svg>
+            <span>CityZen</span>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('citizen.home') }}" class="nav-link">Home</a>
+            <a href="{{ url_for('citizen.complaint_feed') }}" class="nav-link">Feed</a>
+            <a href="{{ url_for('citizen.leaderboard') }}" class="nav-link active">Leaderboard</a>
+            <a href="{{ url_for('citizen.raise_complaint') }}" class="nav-link">Raise</a>
+            <a href="{{ url_for('citizen.profile') }}" class="nav-link">Profile</a>
+            <a href="{{ url_for('auth.logout') }}" class="nav-link btn-logout-nav">Logout</a>
+        </div>
+    </nav>
+
+    <div class="page-header" style="text-align: center; margin: 2rem 0;">
+        <h1>🏆 Top Rated Workers</h1>
+        <p>Recognizing the most active and highly rated workers across Tamil Nadu</p>
+    </div>
+
+    <div class="feed-grid" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));">
+        {% for w in workers %}
+        <div class="complaint-card" style="padding: 1.5rem; text-align: center;">
+            <div style="font-size: 3rem; margin-bottom: 1rem;">
+                {% if loop.index == 1 %}🥇{% elif loop.index == 2 %}🥈{% elif loop.index == 3 %}🥉{% else %}👨‍🔧{%
+                endif %}
+            </div>
+            <h3 style="margin-bottom: 0.5rem; color: #2C3E50;">
+                <a href="{{ url_for('citizen.worker_profile', worker_id=w._id) }}"
+                    style="text-decoration: none; color: inherit; transition: color 0.2s;"
+                    onmouseover="this.style.color='#1976D2'" onmouseout="this.style.color='inherit'">{{ w.name }} ↗</a>
+            </h3>
+            <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 1rem;">
+                <span class="status-badge" style="background:#E3F2FD; color:#1976D2;">🏢 {{ w.district }}</span>
+                <span class="status-badge" style="background:#FFF3E0; color:#F57C00;">🔧 {{ w.domain }}</span>
+            </div>
+            <div
+                style="display: flex; justify-content: space-around; background: #F8FAFC; padding: 1rem; border-radius: 8px;">
+                <div>
+                    <div style="font-size: 1.25rem; font-weight: 700; color: #34D399;">{{ w.points|default(0) }}</div>
+                    <div style="font-size: 0.75rem; color: #64748B;">POINTS</div>
+                </div>
+                <div>
+                    <div style="font-size: 1.25rem; font-weight: 700; color: #F59E0B;">{{
+                        "%.1f"|format(w.avg_rating|default(0)) }}<span style="font-size: 0.9rem;">⭐</span></div>
+                    <div style="font-size: 0.75rem; color: #64748B;">RATING</div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
