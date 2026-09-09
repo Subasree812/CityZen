@@ -179,6 +179,16 @@
                     <div style="margin-top:0.75rem;">
                         <span class="chat-resolved-label" style="display: block; margin-bottom: 8px;">✅ Worker marked
                             this Completed</span>
+
+                        {% if complaint.resolution_image_url %}
+                        <div style="margin-bottom: 12px;">
+                            <p style="font-size: 0.85rem; font-weight: 600; color: #555; margin-bottom: 4px;">Worker
+                                Evidence:</p>
+                            <img src="{{ complaint.resolution_image_url }}" alt="Resolution Evidence"
+                                style="max-width: 100%; border-radius: 8px; border: 1px solid #E2E8F0;">
+                        </div>
+                        {% endif %}
+
                         {% if not complaint.rated %}
                         <div class="rating-widget" id="rating-{{ complaint._id }}">
                             <p style="font-size: 0.85rem; color: #555; margin-bottom: 4px;">Rate the worker's service:
@@ -214,6 +224,14 @@
                         style="margin-top: 0.75rem; background: #F0FDF4; border: 1px solid #BBF7D0; padding: 12px; border-radius: 8px; text-align: center;">
                         <span style="color: #16A34A; font-weight: 700; font-size: 1rem;">🏠 Closed — You confirmed this
                             complaint was resolved!</span>
+
+                        {% if complaint.resolution_image_url %}
+                        <div style="margin-top: 12px; margin-bottom: 12px;">
+                            <img src="{{ complaint.resolution_image_url }}" alt="Resolution Evidence"
+                                style="max-width: 100%; border-radius: 8px; border: 1px solid #BBF7D0;">
+                        </div>
+                        {% endif %}
+
                         {% if complaint.rated %}
                         <div style="color: #FFB020; font-size: 0.9rem; margin-top: 4px;">
                             Rating: {% for i in range(complaint.rating_given) %}&#9733;{% endfor %}{% for i in range(5 -

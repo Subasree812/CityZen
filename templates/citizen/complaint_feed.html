@@ -88,7 +88,11 @@
         {% if complaints %}
         {% for complaint in complaints %}
         <div class="complaint-card" id="complaint-{{ complaint._id }}">
-            {% if complaint.image %}
+            {% if complaint.image_url %}
+            <div class="complaint-image">
+                <img src="{{ complaint.image_url }}" alt="{{ complaint.title }}" loading="lazy">
+            </div>
+            {% elif complaint.image %}
             <div class="complaint-image">
                 <img src="{{ url_for('citizen.uploaded_file', filename=complaint.image) }}" alt="{{ complaint.title }}"
                     loading="lazy">
@@ -127,10 +131,21 @@
                         <span class="complaint-time">· {{ complaint.created_at.strftime('%d %b %Y, %I:%M %p') }}</span>
                     </div>
 
-                    {% if complaint.status in ['Accepted', 'In Progress', 'Completed'] and
+                    {% if complaint.status in ['Accepted', 'In Progress', 'Completed', 'Closed'] and
                     complaint.assigned_worker_name %}
                     <div style="font-size: 0.85rem; color: #64748B; margin-top: 6px; margin-bottom: 2px;">
                         🔧 Assigned to: <strong>{{ complaint.assigned_worker_name }}</strong>
+                    </div>
+                    {% endif %}
+
+                    {% if complaint.resolution_image_url and complaint.status in ['Completed', 'Closed'] %}
+                    <div
+                        style="margin-top: 8px; margin-bottom: 8px; padding: 8px; background: #F8FAFC; border-radius: 8px; border: 1px dashed #CBD5E1;">
+                        <span
+                            style="font-size: 0.8rem; font-weight: 600; color: #10B981; display: block; margin-bottom: 4px;">✅
+                            Resolved (Evidence):</span>
+                        <img src="{{ complaint.resolution_image_url }}" alt="Resolution Evidence"
+                            style="max-width: 100%; border-radius: 4px; max-height: 200px; object-fit: cover;">
                     </div>
                     {% endif %}
 

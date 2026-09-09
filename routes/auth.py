@@ -1,11 +1,60 @@
-from flask import Blueprint, render_template, request, redirect, url_for, session, flash
+from flask import Blueprint, render_template, request, redirect, url_for, session, flash, current_app
 from werkzeug.security import generate_password_hash, check_password_hash
 from database.db import get_db
-from datetime import datetime
+from datetime import datetime, timedelta
 from tn_districts import TN_DISTRICTS
 import random
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
 
 auth = Blueprint('auth', __name__)
+
+
+def send_otp_email(to_email: str, otp: str) -> bool:
+    """Send OTP via Gmail SMTP. Returns True on success, False on failure."""
+    sender = current_app.config.get('MAIL_USERNAME', '')
+    password = current_app.config.get('MAIL_PASSWORD', '')
+    server_host = current_app.config.get('MAIL_SERVER', 'smtp.gmail.com')
+    server_port = current_app.config.get('MAIL_PORT', 587)
+
+    if not sender or not password:
+        current_app.logger.warning('Email credentials not configured.')
+        return False
+
+    msg = MIMEMultipart('alternative')
+    msg['Subject'] = '🔐 CityZen Password Reset OTP'
+    msg['From'] = f'CityZen <{sender}>'
+    msg['To'] = to_email
+
+    html_body = f"""
+    <html><body style="font-family:Arial,sans-serif;background:#f4f4f4;padding:30px;">
+      <div style="max-width:480px;margin:auto;background:#fff;border-radius:10px;padding:30px;box-shadow:0 2px 8px rgba(0,0,0,.1);">
+        <h2 style="color:#2563EB;">CityZen – Password Reset</h2>
+        <p>You requested a password reset. Use the OTP below:</p>
+        <div style="font-size:32px;font-weight:bold;letter-spacing:6px;color:#1E3A5F;text-align:center;padding:20px;background:#EFF6FF;border-radius:8px;">
+          {otp}
+        </div>
+        <p style="color:#666;margin-top:16px;">This OTP is valid for a single use. Do <strong>not</strong> share it with anyone.</p>
+        <hr style="border:none;border-top:1px solid #eee;margin:24px 0;">
+        <p style="font-size:12px;color:#aaa;">If you did not request this, please ignore the email.</p>
+      </div>
+    </body></html>
+    """
+
+    msg.attach(MIMEText(html_body, 'html'))
+
+    try:
+        with smtplib.SMTP(server_host, server_port) as smtp:
+            smtp.ehlo()
+            smtp.starttls()
+            smtp.login(sender, password)
+            smtp.sendmail(sender, to_email, msg.as_string())
+        return True
+    except Exception as e:
+        print(f"\n❌ SMTP ERROR: {type(e).__name__}: {e}\n")
+        current_app.logger.error(f'Failed to send OTP email: {e}')
+        return False
 
 
 @auth.route('/login', methods=['GET', 'POST'])
@@ -80,41 +129,79 @@ def forgot_password():
             
         # Generate 6-digit OTP
         otp = str(random.randint(100000, 999999))
-        
-        # Store securely in session
+        expiry = datetime.utcnow() + timedelta(minutes=10)
+
+        # Store OTP in MongoDB (survives server restarts)
+        db.password_resets.delete_many({'identifier': identifier})  # clear old
+        db.password_resets.insert_one({
+            'identifier': identifier,
+            'target_type': target_type,
+            'otp': otp,
+            'expires_at': expiry,
+            'verified': False
+        })
+
+        # Keep identifier in session so verify page knows who is resetting
         session['reset_identifier'] = identifier
         session['reset_type'] = target_type
-        session['reset_otp'] = otp
-        session['otp_verified'] = False
-        
-        # MOCK EMAIL: Print to console securely
-        print("\n" + "="*50)
-        print(f"📧 MOCK EMAIL SENT TO: {identifier}")
-        print(f"🔐 CityZen Password Reset OTP: {otp}")
-        print("="*50 + "\n")
-        
+
+        # Determine the email to send OTP to
+        if target_type == 'citizen':
+            email_to = target_entity.get('email', identifier)
+        else:
+            email_to = target_entity.get('email', '')
+
+        if email_to:
+            sent = send_otp_email(email_to, otp)
+            if sent:
+                flash('An OTP has been sent to your registered email address.', 'success')
+            else:
+                flash('Could not send email. Please check server email configuration.', 'error')
+                return redirect(url_for('auth.forgot_password'))
+        else:
+            flash('No email address linked to this account. Contact admin.', 'error')
+            return redirect(url_for('auth.forgot_password'))
+
         return redirect(url_for('auth.verify_otp'))
-        
+
     return render_template('auth/forgot_password.html')
 
 
 @auth.route('/verify-otp', methods=['GET', 'POST'])
 def verify_otp():
-    if 'reset_identifier' not in session or 'reset_otp' not in session:
+    if 'reset_identifier' not in session:
         flash('Session expired. Please request a new password reset.', 'error')
         return redirect(url_for('auth.forgot_password'))
-        
+
     if request.method == 'POST':
-        user_otp = request.form.get('otp', '').strip()
-        
-        if user_otp == session['reset_otp']:
+        # Strip ALL spaces from input (email clients sometimes add spaces)
+        user_otp = request.form.get('otp', '').replace(' ', '').strip()
+
+        db = get_db()
+        identifier = session['reset_identifier']
+        record = db.password_resets.find_one({'identifier': identifier})
+
+        if not record:
+            flash('OTP expired or not found. Please request a new one.', 'error')
+            return redirect(url_for('auth.forgot_password'))
+
+        if datetime.utcnow() > record['expires_at']:
+            db.password_resets.delete_one({'identifier': identifier})
+            flash('OTP has expired (10 min limit). Please request a new one.', 'error')
+            return redirect(url_for('auth.forgot_password'))
+
+        if user_otp == record['otp']:
+            db.password_resets.update_one(
+                {'identifier': identifier},
+                {'$set': {'verified': True}}
+            )
             session['otp_verified'] = True
             flash('OTP Verified! You may now reset your password.', 'success')
             return redirect(url_for('auth.reset_password'))
         else:
-            flash('Incorrect OTP code. Please check your email and try again.', 'error')
+            flash('Incorrect OTP. Please check your email and try again.', 'error')
             return redirect(url_for('auth.verify_otp'))
-            
+
     return render_template('auth/verify_otp.html', identifier=session['reset_identifier'])
 
 
@@ -144,18 +231,18 @@ def reset_password():
         hashed_pw = generate_password_hash(new_password)
         identifier = session['reset_identifier']
         target_type = session['reset_type']
-        
+
         if target_type == 'citizen':
             db.users.update_one({'email': identifier.lower()}, {'$set': {'password_hash': hashed_pw}})
         elif target_type == 'worker':
             db.workers.update_one({'worker_id': identifier}, {'$set': {'password_hash': hashed_pw}})
-            
-        # Clean up session
+
+        # Clean up OTP record and session
+        db.password_resets.delete_many({'identifier': identifier})
         session.pop('reset_identifier', None)
         session.pop('reset_type', None)
-        session.pop('reset_otp', None)
         session.pop('otp_verified', None)
-        
+
         flash('Password reset successfully! Please login with your new password.', 'success')
         return redirect(url_for('auth.login'))
         

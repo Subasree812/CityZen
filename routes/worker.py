@@ -5,6 +5,7 @@ from bson.objectid import ObjectId
 from datetime import datetime
 from functools import wraps
 from ai.check_timeouts import check_timeouts
+from utils.cloudinary_helper import upload_image
 
 worker = Blueprint('worker', __name__, url_prefix='/worker')
 
@@ -243,10 +244,19 @@ def complete_complaint(complaint_id):
     if complaint['status'] == 'Completed':
         return jsonify({'success': False, 'message': 'Already completed'}), 400
 
+    image_url = None
+    if 'evidence' in request.files:
+        file = request.files['evidence']
+        if file and file.filename:
+            upload_result = upload_image(file, folder_name="cityzen_evidence")
+            if upload_result:
+                image_url = upload_result['url']
+
     db.complaints.update_one(
         {'_id': ObjectId(complaint_id)},
         {'$set': {
             'status': 'Completed',
+            'resolution_image_url': image_url,
             'completed_at': datetime.utcnow(),
             'updated_at': datetime.utcnow()
         }}

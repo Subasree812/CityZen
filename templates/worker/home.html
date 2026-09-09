@@ -105,7 +105,15 @@
                 <div class="wc-top">
                     <div class="wc-info">
                         <h4>{{ c.title }}</h4>
-                        <p>{{ c.category }} · {{ c.location }}, {{ c.district }}</p>
+                        <p>
+                            {{ c.category }} · {{ c.location }}, {{ c.district }}
+                            {% if c.location_lat and c.location_lng %}
+                            <button type="button" class="btn-view-map"
+                                onclick="viewWorkerMap({{ c.location_lat }}, {{ c.location_lng }})"
+                                style="background: none; border: none; color: #3b82f6; cursor: pointer; text-decoration: underline; font-size: 0.8rem; margin-left: 8px; padding: 0;">📌
+                                exact location</button>
+                            {% endif %}
+                        </p>
                         <p class="wc-user" style="font-size: 0.85rem; color: var(--text-light);">
                             {% if c.priority == 'High' %}
                             <span
@@ -151,7 +159,15 @@
                 <div class="wc-top">
                     <div class="wc-info">
                         <h4>{{ c.title }}</h4>
-                        <p>{{ c.category }} · {{ c.location }}, {{ c.district }}</p>
+                        <p>
+                            {{ c.category }} · {{ c.location }}, {{ c.district }}
+                            {% if c.location_lat and c.location_lng %}
+                            <button type="button" class="btn-view-map"
+                                onclick="viewWorkerMap({{ c.location_lat }}, {{ c.location_lng }})"
+                                style="background: none; border: none; color: #3b82f6; cursor: pointer; text-decoration: underline; font-size: 0.8rem; margin-left: 8px; padding: 0;">📌
+                                exact location</button>
+                            {% endif %}
+                        </p>
                         <p class="wc-user">Raised by: {{ c.user_name }}</p>
                     </div>
                     <div class="wc-badges">
@@ -166,14 +182,21 @@
                     </button>
                     {% endif %}
                     {% if c.status in ['Accepted', 'In Progress'] %}
-                    <button class="btn-worker-action btn-complete" onclick="markComplete('{{ c._id }}')">
-                        ✅ Mark Completed
-                    </button>
+                    <form id="complete-form-{{ c._id }}" class="complete-form"
+                        style="display:flex; flex-direction:column; gap:6px; background:rgba(255,255,255,0.5); padding:8px; border-radius:6px; border:1px solid #eee; margin-top:8px;"
+                        onsubmit="markCompleteWithImage(event, '{{ c._id }}')">
+                        <label style="font-size:0.75rem; font-weight:600; color:#666;">Evidence Photo
+                            (optional):</label>
+                        <input type="file" name="evidence" accept="image/*" style="font-size:0.75rem; width:100%;">
+                        <button type="submit" class="btn-worker-action btn-complete" style="width:100%;">✅ Mark
+                            Completed</button>
+                    </form>
                     <button class="btn-worker-action" onclick="revokeComplaint('{{ c._id }}')"
-                        style="background: #FEE2E2; color: #B91C1C;">
+                        style="background: #FEE2E2; color: #B91C1C; margin-top:8px;">
                         ↩️ Revoke
                     </button>
-                    <a href="{{ url_for('worker.chat', complaint_id=c._id) }}" class="btn-worker-action btn-chat">
+                    <a href="{{ url_for('worker.chat', complaint_id=c._id) }}" class="btn-worker-action btn-chat"
+                        style="margin-top:8px;">
                         💬 Chat with Citizen
                     </a>
                     {% endif %}
@@ -190,10 +213,56 @@
         {% endif %}
     </div>
 </div>
+
+<!-- Worker Map Modal -->
+<div id="worker-map-modal"
+    style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(2px);">
+    <div
+        style="background: white; width: 90%; max-width: 600px; border-radius: 8px; padding: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.2);">
+        <h3 style="margin-top: 0; margin-bottom: 8px;">Pinned Location</h3>
+        <p style="font-size: 0.9rem; color: #64748B; margin-bottom: 16px; line-height: 1.4;">This is the exact location
+            pinned by the citizen.</p>
+        <div id="worker-leaflet-map"
+            style="height: 350px; width: 100%; border-radius: 6px; border: 1px solid #CBD5E1; margin-bottom: 16px; z-index: 1;">
+        </div>
+        <div style="display: flex; justify-content: flex-end;">
+            <button type="button" onclick="closeWorkerMapModal()"
+                style="background: #58B09C; color: white; border: none; padding: 8px 20px; border-radius: 4px; cursor: pointer; font-weight: 500;">Close
+                Map</button>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script>
+    let workerMap = null;
+    let workerMarker = null;
+
+    function viewWorkerMap(lat, lng) {
+        document.getElementById('worker-map-modal').style.display = 'flex';
+
+        if (!workerMap) {
+            workerMap = L.map('worker-leaflet-map').setView([lat, lng], 16);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(workerMap);
+
+            workerMarker = L.marker([lat, lng]).addTo(workerMap);
+        } else {
+            workerMap.setView([lat, lng], 16);
+            workerMarker.setLatLng([lat, lng]);
+        }
+
+        setTimeout(() => { workerMap.invalidateSize(); }, 250);
+    }
+
+    function closeWorkerMapModal() {
+        document.getElementById('worker-map-modal').style.display = 'none';
+    }
+
     // Availability toggle
     document.getElementById('availToggle').addEventListener('change', function () {
         const label = this.closest('.availability-toggle-wrapper').querySelector('.avail-label');
@@ -217,9 +286,22 @@
             });
     }
 
-    function markComplete(id) {
+    function markCompleteWithImage(event, id) {
+        event.preventDefault();
         if (!confirm('Mark this complaint as Completed? This will close the chat.')) return;
-        fetch('/worker/complete/' + id, { method: 'POST' })
+
+        const form = event.target;
+        const formData = new FormData(form);
+        const btn = form.querySelector('button[type="submit"]');
+        const originalText = btn.innerHTML;
+
+        btn.disabled = true;
+        btn.innerHTML = 'Uploading...';
+
+        fetch('/worker/complete/' + id, {
+            method: 'POST',
+            body: formData
+        })
             .then(r => r.json())
             .then(data => {
                 if (data.success) {
@@ -227,6 +309,8 @@
                     location.reload();
                 } else {
                     alert(data.message);
+                    btn.disabled = false;
+                    btn.innerHTML = originalText;
                 }
             });
     }

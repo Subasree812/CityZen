@@ -2,10 +2,9 @@ from flask import Blueprint, render_template, request, redirect, url_for, sessio
 from database.db import get_db
 from bson.objectid import ObjectId
 from datetime import datetime
-from werkzeug.utils import secure_filename
-import os
 from ai.assign_worker import assign_worker
 from tn_districts import TN_DISTRICTS
+from utils.cloudinary_helper import upload_image, delete_image
 
 citizen = Blueprint('citizen', __name__)
 
@@ -182,6 +181,8 @@ def raise_complaint():
         description = request.form.get('description', '').strip()
         category = request.form.get('category', '').strip()
         location = request.form.get('location', '').strip()
+        location_lat = request.form.get('location_lat')
+        location_lng = request.form.get('location_lng')
         district = request.form.get('district', '').strip()
         landmark = request.form.get('landmark', '').strip()
 
@@ -190,18 +191,19 @@ def raise_complaint():
             flash('Please fill in all required fields.', 'error')
             return redirect(url_for('citizen.raise_complaint'))
 
-        # Handle image upload
-        image_filename = None
+        # Handle image upload using Cloudinary
+        image_url = None
+        image_public_id = None
+        
         if 'image' in request.files:
             file = request.files['image']
             if file and file.filename and allowed_file(file.filename):
-                filename = secure_filename(file.filename)
-                # Add timestamp to avoid name collisions
-                timestamp = datetime.utcnow().strftime('%Y%m%d%H%M%S')
-                filename = f"{timestamp}_{filename}"
-                upload_path = os.path.join(current_app.root_path, 'uploads', filename)
-                file.save(upload_path)
-                image_filename = filename
+                upload_result = upload_image(file, folder_name="cityzen_complaints")
+                if upload_result:
+                    image_url = upload_result['url']
+                    image_public_id = upload_result['public_id']
+                else:
+                    flash('Failed to upload image. Continuing without image.', 'warning')
 
         db = get_db()
 
@@ -210,9 +212,13 @@ def raise_complaint():
             'description': description,
             'category': category,
             'location': location,
+            'location_lat': float(location_lat) if location_lat else None,
+            'location_lng': float(location_lng) if location_lng else None,
             'district': district,
             'landmark': landmark,
-            'image': image_filename,
+            'image': None,  # Legacy field, kept None
+            'image_url': image_url,
+            'image_public_id': image_public_id,
             'status': 'Pending',
             'priority': 'Low',
             'agree_count': 0,
@@ -370,11 +376,18 @@ def delete_complaint(complaint_id):
     # Cascade: delete chat messages
     db.chats.delete_many({'complaint_id': str(complaint_id)})
 
-    # Delete uploaded image if exists
-    if complaint.get('image'):
-        image_path = os.path.join(current_app.root_path, 'uploads', complaint['image'])
-        if os.path.exists(image_path):
-            os.remove(image_path)
+    # Delete uploaded image from Cloudinary
+    if complaint.get('image_public_id'):
+        delete_image(complaint['image_public_id'])
+    # Fallback for old local files if any (optional cleanup)
+    elif complaint.get('image'):
+        try:
+            import os
+            image_path = os.path.join(current_app.root_path, 'uploads', complaint['image'])
+            if os.path.exists(image_path):
+                os.remove(image_path)
+        except Exception:
+            pass
 
     # Delete the complaint itself
     db.complaints.delete_one({'_id': ObjectId(complaint_id)})
